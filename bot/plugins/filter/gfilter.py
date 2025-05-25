@@ -39,13 +39,12 @@ async def get_invite_link(bot: Client, chat_id: int) -> Optional[str]:
             await db.delete_chat(chat_id)
         except:
             pass
-    except errors.RPCError as e:
-        if "CHANNEL_PRIVATE" in str(e):
-            try:
-                await bot.leave_chat(chat_id)
-                await db.delete_chat(chat_id)
-            except:
-                pass
+    except (errors.ChannelPrivate, errors.RPCError):
+        try:
+            await bot.leave_chat(chat_id)
+            await db.delete_chat(chat_id)
+        except:
+            pass
     except Exception as e:
         try:
             await bot.send_message(config.LOG_CHANNEL, f"#Invite_Link_Error\n{str(e)}\nChat ID: {chat_id}\nTime: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
@@ -84,7 +83,7 @@ async def ai_spell_check(wrong_name):
                 break
     return matched_channels
 
-@Client.on_message(filters.private | filters.group)
+@Client.on_message((filters.private | filters.group) & filters.text & ~filters.regex(r"^/"))
 @RateLimiter.hybrid_limiter(func_count=1)
 async def search_channels(bot: Client, message: Message):
     try:
